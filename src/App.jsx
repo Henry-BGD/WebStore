@@ -1527,116 +1527,296 @@ useEffect(() => {
 
   // ---- audiobooks ----
   const [audioBookId, setAudioBookId] = useState(null);
-  const selectedBook = useMemo(() => AUDIO_BOOKS.find((b) => b.id === audioBookId) || null, [audioBookId]);
+
+  const selectedBook = useMemo(
+    () => AUDIO_BOOKS.find((book) => book.id === audioBookId) || null,
+    [audioBookId]
+  );
 
   useEffect(() => {
     if (!audioBookId) return;
-    const found = AUDIO_BOOKS.find((b) => b.id === audioBookId);
-    if (!found || found.disabled) setAudioBookId(null);
-  }, [audioBookId]);
 
+    const found = AUDIO_BOOKS.find((book) => book.id === audioBookId);
+
+    if (!found || found.disabled) {
+      setAudioBookId(null);
+    }
+  }, [audioBookId]);
   const audioRef = useRef(null);
+  const preparedTrackIdRef = useRef(null);
+  const audioPreloadCacheRef = useRef(new Map());
+  const audioPreloadTimerRef = useRef(null);
+
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
+  const clearAudioPreloadCache = useCallback(() => {
+    if (audioPreloadTimerRef.current !== null) {
+      window.clearTimeout(audioPreloadTimerRef.current);
+      audioPreloadTimerRef.current = null;
+    }
+
+    audioPreloadCacheRef.current.forEach((preloader) => {
+      try {
+        preloader.pause();
+        preloader.removeAttribute("src");
+        preloader.load();
+      } catch {
+      }
+    });
+
+    audioPreloadCacheRef.current.clear();
+  }, []);
+
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
 
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
+    if (!audio) return undefined;
+
+    const onPlay = () => {
+      setIsPlaying(true);
+    };
+
+    const onPause = () => {
+      setIsPlaying(false);
+    };
 
     const onEnded = () => {
       setIsPlaying(false);
       setCurrentTime(0);
+
       try {
         audio.currentTime = 0;
-      } catch {}
+      } catch {
+        // Игнорируем ошибку, если аудио уже было очищено.
+      }
     };
 
-    const onTime = () => setCurrentTime(audio.currentTime || 0);
-    const onMeta = () => {
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-      setCurrentTime(audio.currentTime || 0);
+    const onTimeUpdate = () => {
+      setCurrentTime(
+        Number.isFinite(audio.currentTime) ? audio.currentTime : 0
+      );
+    };
+
+    const updateMetadata = () => {
+      setDuration(
+        Number.isFinite(audio.duration) ? audio.duration : 0
+      );
+
+      setCurrentTime(
+        Number.isFinite(audio.currentTime) ? audio.currentTime : 0
+      );
     };
 
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
-    audio.addEventListener("timeupdate", onTime);
-    audio.addEventListener("loadedmetadata", onMeta);
-    audio.addEventListener("durationchange", onMeta);
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", updateMetadata);
+    audio.addEventListener("durationchange", updateMetadata);
 
     return () => {
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener("timeupdate", onTime);
-      audio.removeEventListener("loadedmetadata", onMeta);
-      audio.removeEventListener("durationchange", onMeta);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", updateMetadata);
+      audio.removeEventListener("durationchange", updateMetadata);
     };
   }, []);
 
+  useEffect(() => {
+    const audio = audioRef.current;
+
+    clearAudioPreloadCache();
+    preparedTrackIdRef.current = null;
+
+    setCurrentTrack(null);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+
+    if (!audio) return undefined;
+
+    audio.pause();
+
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // У элемента ещё может не быть доступного файла.
+    }
+
+    const tracks = (selectedBook?.tracks ?? []).filter(
+      (track) => track?.src && track.src !== "#"
+    );
+
+    if (tracks.length === 0) {
+      audio.removeAttribute("src");
+      audio.load();
+
+      return () => {
+        clearAudioPreloadCache();
+      };
+    }
+
+    const [firstTrack, ...otherTracks] = tracks;
+
+    audio.preload = "auto";
+    audio.src = firstTrack.src;
+    audio.load();
+
+    preparedTrackIdRef.current = firstTrack.id;
+
+    audioPreloadTimerRef.current = window.setTimeout(() => {
+      otherTracks.forEach((track) => {
+        if (
+          !track.src ||
+          audioPreloadCacheRef.current.has(track.src)
+        ) {
+          return;
+        }
+
+        const preloader = document.createElement("audio");
+
+        preloader.preload = "auto";
+        preloader.src = track.src;
+        preloader.load();
+
+        audioPreloadCacheRef.current.set(
+          track.src,
+          preloader
+        );
+      });
+
+      audioPreloadTimerRef.current = null;
+    }, 250);
+
+    return () => {
+      clearAudioPreloadCache();
+
+      if (audioRef.current === audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+
+      preparedTrackIdRef.current = null;
+    };
+  }, [selectedBook, clearAudioPreloadCache]);
+
   const stopAudio = useCallback(() => {
     const audio = audioRef.current;
+
     if (!audio) return;
+
     audio.pause();
-    audio.currentTime = 0;
+
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // У плеера может ещё не быть загруженного файла.
+    }
+
     setIsPlaying(false);
     setCurrentTime(0);
   }, []);
-
+  
   const toggleTrack = useCallback(
     async (track) => {
       const audio = audioRef.current;
-      if (!audio || !track?.src || track.src === "#") return;
 
-      if (currentTrack?.id === track.id && !audio.paused) {
-        audio.pause();
+      if (
+        !audio ||
+        !track?.src ||
+        track.src === "#"
+      ) {
         return;
       }
 
+      if (
+        currentTrack?.id === track.id &&
+        !audio.paused
+      ) {
+        audio.pause();
+        return;
+      }
       if (currentTrack?.id !== track.id) {
-        audio.src = track.src;
+        audio.pause();
+
+        if (preparedTrackIdRef.current !== track.id) {
+          audio.preload = "auto";
+          audio.src = track.src;
+          audio.load();
+
+          preparedTrackIdRef.current = track.id;
+        }
+
         setCurrentTrack(track);
-        setCurrentTime(0);
-        setDuration(0);
+
+        setCurrentTime(
+          Number.isFinite(audio.currentTime)
+            ? audio.currentTime
+            : 0
+        );
+
+        /*
+         * Если метаданные уже были загружены заранее,
+         * сразу показываем продолжительность.
+         */
+        setDuration(
+          Number.isFinite(audio.duration)
+            ? audio.duration
+            : 0
+        );
       }
 
       try {
         await audio.play();
-      } catch (e) {
-        console.warn("Audio play failed:", e);
+      } catch (error) {
+        console.warn("Audio play failed:", error);
+        setIsPlaying(false);
       }
     },
     [currentTrack]
   );
 
-  const seekTo = useCallback((sec) => {
+  const seekTo = useCallback((seconds) => {
     const audio = audioRef.current;
+
     if (!audio) return;
-    audio.currentTime = Math.max(0, sec || 0);
-    setCurrentTime(audio.currentTime);
+
+    const safeSeconds = Number.isFinite(seconds)
+      ? Math.max(0, seconds)
+      : 0;
+
+    try {
+      audio.currentTime = safeSeconds;
+      setCurrentTime(audio.currentTime);
+    } catch (error) {
+      console.warn("Audio seek failed:", error);
+    }
   }, []);
 
-function downloadAllAudio() {
-  const zip = selectedBook?.zipSrc;
-  if (!zip) return;
+  function downloadAllAudio() {
+    const zip = selectedBook?.zipSrc;
 
-  trackCtaClick({
-    buttonName: "download_all_audio",
-    destinationUrl: zip,
-    productId: selectedBook.id,
-    productTitle: `${selectedBook.title} ${selectedBook.author || ""}`.trim(),
-    marketplace: "download",
-    siteLanguage: lang,
-  });
+    if (!zip) return;
 
-  window.location.href = zip;
-}
+    trackCtaClick({
+      buttonName: "download_all_audio",
+      destinationUrl: zip,
+      productId: selectedBook.id,
+      productTitle:
+        `${selectedBook.title} ${selectedBook.author || ""}`.trim(),
+      marketplace: "download",
+      siteLanguage: lang,
+    });
 
+    window.location.href = zip;
+  }
+  
   useEffect(() => {
     if (tab !== "free-audio") {
       stopAudio();
@@ -2029,7 +2209,11 @@ const TAB_FROM_PATH = (p) => {
         Skip to content
       </a>
 
-      <audio ref={audioRef} preload="none" />
+      <audio
+      ref={audioRef}
+      preload="auto"
+      playsInline
+      />
 
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/75 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div className="w-full">
