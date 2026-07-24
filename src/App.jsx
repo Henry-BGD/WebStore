@@ -579,8 +579,6 @@ const I18N = {
     pause: "Pause",
     download: "Download",
     coming_soon: "coming soon",
-    audio_loading: "Loading audio…",
-    audio_load_error: "Could not load. Tap again.",
 
     theme_light: "Light",
     theme_dark: "Dark",
@@ -616,8 +614,6 @@ const I18N = {
     pause: "Пауза",
     download: "Скачать",
     coming_soon: "скоро",
-    audio_loading: "Загрузка аудио…",
-    audio_load_error: "Не удалось загрузить. Нажмите ещё раз.",
 
     theme_light: "Светлая",
     theme_dark: "Тёмная",
@@ -1013,45 +1009,12 @@ function formatTime(sec) {
 
 // ✅ (1) compact TrackRow + bigger title text WITHOUT changing block size
 // ✅ compactness restored (smaller paddings/buttons/icons) BUT your title size stays!
-function TrackRow({
-  track,
-  isActive,
-  isPlaying,
-  onToggle,
-  onSeek,
-  t,
-  currentTime,
-  duration,
-  loadStatus = "idle",
-}) {
+function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime, duration }) {
   const activeAndPlaying = isActive && isPlaying;
   const showScrubber = isActive;
 
-  const isLoading =
-    loadStatus === "queued" ||
-    loadStatus === "loading";
-
-  const hasLoadError = loadStatus === "error";
-
-  const safeDuration =
-    Number.isFinite(duration) && duration > 0
-      ? duration
-      : 0;
-
-  const safeTime =
-    Number.isFinite(currentTime) && currentTime >= 0
-      ? currentTime
-      : 0;
-
-  let activeTrackText = `${formatTime(safeTime)} / ${formatTime(
-    safeDuration
-  )}`;
-
-  if (isLoading) {
-    activeTrackText = t("audio_loading");
-  } else if (hasLoadError) {
-    activeTrackText = t("audio_load_error");
-  }
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const safeTime = Number.isFinite(currentTime) && currentTime >= 0 ? currentTime : 0;
 
   return (
     <Card
@@ -1062,27 +1025,23 @@ function TrackRow({
         isActive ? "shadow-sm dark:shadow-none" : "",
       ].join(" ")}
     >
+      {/* ✅ НИКАКОГО CardContent -> никаких сюрпризов */}
       <div className="px-3 py-2">
         <div className="flex items-center justify-between gap-3">
+          {/* LEFT: text, строго по центру по вертикали */}
           <div className="min-w-0 flex-1">
             <p className="font-semibold truncate text-[15px] sm:text-[15.5px] leading-none text-slate-900 dark:text-slate-100">
               {track.title}
             </p>
 
             {showScrubber && (
-              <p
-                className={[
-                  "mt-1 text-[10.5px] leading-none tabular-nums",
-                  hasLoadError
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-slate-500 dark:text-slate-400",
-                ].join(" ")}
-              >
-                {activeTrackText}
+              <p className="mt-1 text-[10.5px] leading-none text-slate-500 dark:text-slate-400 tabular-nums">
+                {formatTime(safeTime)} / {formatTime(safeDuration)}
               </p>
             )}
           </div>
 
+          {/* RIGHT: buttons */}
           <div className="flex items-center gap-5 flex-none">
             <button
               type="button"
@@ -1095,43 +1054,17 @@ function TrackRow({
                 "focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
                 "dark:focus-visible:ring-blue-500/40 dark:focus-visible:ring-offset-slate-950",
                 "[-webkit-tap-highlight-color:transparent]",
-                isLoading ? "animate-pulse" : "",
               ].join(" ")}
-              aria-label={
-                activeAndPlaying
-                  ? t("pause")
-                  : t("listen")
-              }
-              title={
-                isLoading
-                  ? t("audio_loading")
-                  : activeAndPlaying
-                    ? t("pause")
-                    : t("listen")
-              }
+              aria-label={activeAndPlaying ? t("pause") : t("listen")}
+              title={activeAndPlaying ? t("pause") : t("listen")}
               aria-pressed={activeAndPlaying}
               data-no-swipe="true"
             >
-              {activeAndPlaying ? (
-                <Pause
-                  className="w-6 h-6"
-                  strokeWidth={1.8}
-                />
-              ) : (
-                <Play
-                  className="w-6 h-6 translate-x-[1px]"
-                  strokeWidth={1.8}
-                />
-              )}
+              {activeAndPlaying ? <Pause className="w-6 h-6" strokeWidth={1.8} /> : <Play className="w-6 h-6 translate-x-[1px]" strokeWidth={1.8} />}
             </button>
 
             {track.src && track.src !== "#" && (
-              <a
-                href={track.src}
-                download
-                className="inline-flex"
-                aria-label={`${t("download")}: ${track.title}`}
-              >
+              <a href={track.src} download className="inline-flex" aria-label={`${t("download")}: ${track.title}`}>
                 <span
                   className={[
                     "h-12 w-12 inline-flex items-center justify-center flex-none",
@@ -1145,10 +1078,7 @@ function TrackRow({
                   title={t("download")}
                   data-no-swipe="true"
                 >
-                  <Download
-                    className="w-6 h-6"
-                    strokeWidth={1.8}
-                  />
+                  <Download className="w-6 h-6" strokeWidth={1.8} />
                 </span>
               </a>
             )}
@@ -1156,6 +1086,7 @@ function TrackRow({
         </div>
       </div>
 
+      {/* ✅ Scrubber отдельно снизу */}
       {showScrubber && (
         <div className="px-3 pb-2">
           <input
@@ -1164,14 +1095,9 @@ function TrackRow({
             min={0}
             max={safeDuration || 0}
             step={0.25}
-            value={Math.min(
-              safeTime,
-              safeDuration || safeTime
-            )}
-            onChange={(event) =>
-              onSeek(Number(event.target.value))
-            }
-            disabled={!safeDuration || isLoading}
+            value={Math.min(safeTime, safeDuration || safeTime)}
+            onChange={(e) => onSeek(Number(e.target.value))}
+            disabled={!safeDuration}
             className="w-full accent-blue-600 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Seek within track"
             data-no-swipe="true"
@@ -1452,417 +1378,6 @@ function TabsSlider({ isMobile, activeIndex, dragX, isDragging, children }) {
 
 // ================== APP ==================
 
-// ================== AUDIO BOOK BLOB LOADER ==================
-
-const AUDIO_DOWNLOAD_LIMIT = 3;
-
-/*
- * Загружает MP3 выбранной аудиокниги через fetch.
- *
- * Возможности:
- * - максимум 3 параллельных запроса;
- * - Blob URL для полностью загруженных MP3;
- * - приоритет трека, на который нажал пользователь;
- * - отмена фонового запроса ради приоритетного;
- * - отмена всех запросов при смене книги;
- * - освобождение Blob URL из памяти.
- */
-function createAudioBookBlobLoader({
-  tracks,
-  maxConcurrent = AUDIO_DOWNLOAD_LIMIT,
-  onStatusChange,
-}) {
-  let disposed = false;
-
-  const jobs = new Map();
-  const queue = [];
-  const activeJobs = new Map();
-  const objectUrls = new Map();
-
-  function createAbortError() {
-    const error = new Error("Audio loading was cancelled");
-    error.name = "AbortError";
-    return error;
-  }
-
-  function publishStatus(job, status, errorMessage = "") {
-    job.status = status;
-    job.errorMessage = errorMessage;
-
-    if (!disposed && typeof onStatusChange === "function") {
-      onStatusChange(job.track.id, {
-        status,
-        errorMessage,
-      });
-    }
-  }
-
-  function removeFromQueue(job) {
-    const index = queue.indexOf(job);
-
-    if (index >= 0) {
-      queue.splice(index, 1);
-    }
-  }
-
-  function resolveWaiters(job, objectUrl) {
-    const waiters = job.waiters.splice(0);
-
-    waiters.forEach(({ resolve }) => {
-      resolve(objectUrl);
-    });
-  }
-
-  function rejectWaiters(job, error) {
-    const waiters = job.waiters.splice(0);
-
-    waiters.forEach(({ reject }) => {
-      reject(error);
-    });
-  }
-
-  function queueJob(job, { first = false } = {}) {
-    if (
-      disposed ||
-      job.status === "ready" ||
-      job.status === "loading"
-    ) {
-      return;
-    }
-
-    removeFromQueue(job);
-    publishStatus(job, "queued");
-
-    if (first) {
-      queue.unshift(job);
-    } else {
-      queue.push(job);
-    }
-  }
-
-  /*
-   * Ищем фоновую загрузку, которую можно временно отменить,
-   * чтобы немедленно освободить место для нажатого трека.
-   */
-  function findBackgroundVictim(excludedTrackId) {
-    const candidates = Array.from(activeJobs.values()).filter(
-      (job) =>
-        job.track.id !== excludedTrackId &&
-        !job.priority
-    );
-
-    return candidates.length
-      ? candidates[candidates.length - 1]
-      : null;
-  }
-
-  function pumpQueue() {
-    if (disposed) return;
-
-    while (
-      activeJobs.size < maxConcurrent &&
-      queue.length > 0
-    ) {
-      const job = queue.shift();
-
-      if (
-        !job ||
-        job.status === "ready" ||
-        job.status === "loading"
-      ) {
-        continue;
-      }
-
-      void startJob(job);
-    }
-  }
-
-  async function startJob(job) {
-    if (
-      disposed ||
-      job.status === "ready" ||
-      activeJobs.has(job.track.id)
-    ) {
-      return;
-    }
-
-    const controller = new AbortController();
-
-    job.controller = controller;
-    job.attempt += 1;
-
-    const currentAttempt = job.attempt;
-
-    activeJobs.set(job.track.id, job);
-    publishStatus(job, "loading");
-
-    try {
-      const response = await fetch(job.track.src, {
-        signal: controller.signal,
-        credentials: "same-origin",
-        cache: "default",
-      });
-
-      if (!response.ok) {
-        throw new Error(
-          `Audio request failed: ${response.status} ${response.statusText}`
-        );
-      }
-
-      const blob = await response.blob();
-
-      /*
-       * За время загрузки пользователь мог открыть другую книгу.
-       */
-      if (
-        disposed ||
-        currentAttempt !== job.attempt
-      ) {
-        return;
-      }
-
-      const previousUrl = objectUrls.get(job.track.id);
-
-      if (previousUrl) {
-        URL.revokeObjectURL(previousUrl);
-      }
-
-      const objectUrl = URL.createObjectURL(blob);
-
-      objectUrls.set(job.track.id, objectUrl);
-
-      job.priority = false;
-
-      publishStatus(job, "ready");
-      resolveWaiters(job, objectUrl);
-    } catch (error) {
-      if (disposed) {
-        return;
-      }
-
-      /*
-       * AbortError обычно означает, что запрос временно
-       * уступил место треку, на который нажал пользователь.
-       * Поэтому ставим его обратно в конец очереди.
-       */
-        if (error?.name === "AbortError") {
-          /*
-           * Если пользователь успел нажать этот трек,
-           * пока его предыдущий запрос отменялся,
-           * сохраняем приоритет и возвращаем его
-           * в начало очереди.
-           */
-          const shouldRemainPriority = job.priority;
-        
-          publishStatus(job, "queued");
-          removeFromQueue(job);
-        
-          if (shouldRemainPriority) {
-            queue.unshift(job);
-          } else {
-            queue.push(job);
-          }
-          } else {
-            const message =
-              error instanceof Error
-                ? error.message
-                : "Unknown audio loading error";
-          
-            job.priority = false;
-          
-            publishStatus(job, "error", message);
-            rejectWaiters(job, error);
-          }
-    } finally {
-      if (activeJobs.get(job.track.id) === job) {
-        activeJobs.delete(job.track.id);
-      }
-
-      if (job.controller === controller) {
-        job.controller = null;
-      }
-
-      pumpQueue();
-    }
-  }
-
-  /*
-   * Возвращает Blob URL.
-   *
-   * priority=true:
-   * - трек ставится первым в очередь;
-   * - если заняты все 3 места, одна обычная фоновая
-   *   загрузка отменяется и возвращается в конец очереди.
-   */
-function ensureTrack(track, { priority = false } = {}) {
-  if (disposed) {
-    return Promise.reject(createAbortError());
-  }
-
-  const job = jobs.get(track.id);
-
-  if (!job) {
-    return Promise.reject(
-      new Error(`Unknown audio track: ${track.id}`)
-    );
-  }
-
-  const readyUrl = objectUrls.get(track.id);
-
-  /*
-   * Если MP3 уже полностью загружен,
-   * сразу возвращаем его Blob URL.
-   */
-  if (job.status === "ready" && readyUrl) {
-    return Promise.resolve(readyUrl);
-  }
-
-  /*
-   * После сетевой ошибки разрешаем повторную попытку.
-   */
-  if (job.status === "error") {
-    job.errorMessage = "";
-    job.priority = false;
-    publishStatus(job, "queued");
-  }
-
-  const promise = new Promise((resolve, reject) => {
-    job.waiters.push({ resolve, reject });
-  });
-
-  if (priority) {
-    /*
-     * Приоритет должен принадлежать только последнему
-     * выбранному пользователем треку.
-     *
-     * Иначе после быстрых нажатий несколько старых
-     * треков останутся priority=true и последний
-     * выбранный трек не сможет вытеснить их.
-     */
-    jobs.forEach((otherJob) => {
-      if (otherJob !== job) {
-        otherJob.priority = false;
-      }
-    });
-
-    job.priority = true;
-
-    /*
-     * Если трек ещё не загружается,
-     * переносим его в начало очереди.
-     */
-    if (job.status !== "loading") {
-      queueJob(job, { first: true });
-    }
-
-    /*
-     * Если все места заняты, отменяем одну
-     * обычную фоновую загрузку.
-     */
-    if (
-      job.status !== "loading" &&
-      activeJobs.size >= maxConcurrent
-    ) {
-      const victim = findBackgroundVictim(
-        track.id
-      );
-
-      if (victim?.controller) {
-        victim.priority = false;
-        victim.controller.abort();
-      }
-    }
-  } else if (
-    job.status !== "loading" &&
-    job.status !== "queued"
-  ) {
-    queueJob(job);
-  }
-
-  pumpQueue();
-
-  return promise;
-}
-  
-  function getReadyUrl(trackId) {
-    return objectUrls.get(trackId) || null;
-  }
-
-  function dispose() {
-    if (disposed) return;
-
-    disposed = true;
-
-    /*
-     * Отменяем ещё не завершившиеся fetch-запросы.
-     */
-    activeJobs.forEach((job) => {
-      try {
-        job.controller?.abort();
-      } catch {
-        // Уже отменённый запрос можно спокойно игнорировать.
-      }
-    });
-
-    const abortError = createAbortError();
-
-    jobs.forEach((job) => {
-      rejectWaiters(job, abortError);
-    });
-
-    /*
-     * Освобождаем память, занятую Blob URL.
-     */
-    objectUrls.forEach((objectUrl) => {
-      try {
-        URL.revokeObjectURL(objectUrl);
-      } catch {
-        // URL мог быть уже освобождён.
-      }
-    });
-
-    queue.length = 0;
-    activeJobs.clear();
-    objectUrls.clear();
-    jobs.clear();
-  }
-
-  /*
-   * Создаём задания для всех треков открытой книги.
-   */
-  tracks
-    .filter(
-      (track) =>
-        track?.id &&
-        track?.src &&
-        track.src !== "#"
-    )
-    .forEach((track) => {
-      const job = {
-        track,
-        status: "idle",
-        errorMessage: "",
-        priority: false,
-        controller: null,
-        attempt: 0,
-        waiters: [],
-      };
-
-      jobs.set(track.id, job);
-      queueJob(job);
-    });
-
-  /*
-   * Сразу начинаем первые три загрузки.
-   */
-  pumpQueue();
-
-  return {
-    ensureTrack,
-    dispose,
-  };
-}
-
 export default function App() {
 
   useFastTouchActivation();
@@ -2014,66 +1529,47 @@ useEffect(() => {
   const [audioBookId, setAudioBookId] = useState(null);
 
   const selectedBook = useMemo(
-    () =>
-      AUDIO_BOOKS.find(
-        (book) => book.id === audioBookId
-      ) || null,
+    () => AUDIO_BOOKS.find((book) => book.id === audioBookId) || null,
     [audioBookId]
   );
 
   useEffect(() => {
     if (!audioBookId) return;
 
-    const found = AUDIO_BOOKS.find(
-      (book) => book.id === audioBookId
-    );
+    const found = AUDIO_BOOKS.find((book) => book.id === audioBookId);
 
     if (!found || found.disabled) {
       setAudioBookId(null);
     }
   }, [audioBookId]);
-
-  /*
-   * Один настоящий audio-элемент используется
-   * для воспроизведения выбранного рассказа.
-   */
   const audioRef = useRef(null);
-
-  /*
-   * Менеджер fetch-загрузок текущей книги.
-   */
-  const audioBookLoaderRef = useRef(null);
-
-  /*
-   * Номер последней команды Play.
-   *
-   * Если пользователь быстро нажал:
-   * трек 6 → трек 2 → трек 4,
-   * воспроизведётся только последний выбранный трек.
-   */
-  const playRequestIdRef = useRef(0);
-
-  /*
-   * Какой источник сейчас назначен audio-элементу.
-   */
-  const loadedTrackIdRef = useRef(null);
-  const loadedPlayableUrlRef = useRef("");
+  const preparedTrackIdRef = useRef(null);
+  const audioPreloadCacheRef = useRef(new Map());
+  const audioPreloadTimerRef = useRef(null);
 
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  /*
-   * Статусы:
-   * idle / queued / loading / ready / error
-   */
-  const [trackLoadStates, setTrackLoadStates] =
-    useState({});
+  const clearAudioPreloadCache = useCallback(() => {
+    if (audioPreloadTimerRef.current !== null) {
+      window.clearTimeout(audioPreloadTimerRef.current);
+      audioPreloadTimerRef.current = null;
+    }
 
-  /*
-   * События основного audio-элемента.
-   */
+    audioPreloadCacheRef.current.forEach((preloader) => {
+      try {
+        preloader.pause();
+        preloader.removeAttribute("src");
+        preloader.load();
+      } catch {
+      }
+    });
+
+    audioPreloadCacheRef.current.clear();
+  }, []);
+
   useEffect(() => {
     const audio = audioRef.current;
 
@@ -2094,185 +1590,123 @@ useEffect(() => {
       try {
         audio.currentTime = 0;
       } catch {
-        // Аудио могло быть уже очищено.
+        // Игнорируем ошибку, если аудио уже было очищено.
       }
     };
 
     const onTimeUpdate = () => {
       setCurrentTime(
-        Number.isFinite(audio.currentTime)
-          ? audio.currentTime
-          : 0
+        Number.isFinite(audio.currentTime) ? audio.currentTime : 0
       );
     };
 
     const updateMetadata = () => {
       setDuration(
-        Number.isFinite(audio.duration)
-          ? audio.duration
-          : 0
+        Number.isFinite(audio.duration) ? audio.duration : 0
       );
 
       setCurrentTime(
-        Number.isFinite(audio.currentTime)
-          ? audio.currentTime
-          : 0
+        Number.isFinite(audio.currentTime) ? audio.currentTime : 0
       );
     };
 
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
-    audio.addEventListener(
-      "timeupdate",
-      onTimeUpdate
-    );
-    audio.addEventListener(
-      "loadedmetadata",
-      updateMetadata
-    );
-    audio.addEventListener(
-      "durationchange",
-      updateMetadata
-    );
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", updateMetadata);
+    audio.addEventListener("durationchange", updateMetadata);
 
     return () => {
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener(
-        "timeupdate",
-        onTimeUpdate
-      );
-      audio.removeEventListener(
-        "loadedmetadata",
-        updateMetadata
-      );
-      audio.removeEventListener(
-        "durationchange",
-        updateMetadata
-      );
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", updateMetadata);
+      audio.removeEventListener("durationchange", updateMetadata);
     };
   }, []);
 
-  /*
-   * При открытии аудиокниги:
-   * - выгружаем предыдущую;
-   * - создаём очередь новой;
-   * - запускаем до 3 fetch-запросов.
-   */
   useEffect(() => {
     const audio = audioRef.current;
 
-    /*
-     * Все ожидающие команды Play предыдущей книги
-     * становятся недействительными.
-     */
-    playRequestIdRef.current += 1;
-
-    /*
-     * Сначала отвязываем Blob URL от audio,
-     * только затем освобождаем его.
-     */
-    if (audio) {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-    }
-
-    loadedTrackIdRef.current = null;
-    loadedPlayableUrlRef.current = "";
-
-    /*
-     * Уничтожаем менеджер предыдущей книги.
-     */
-    const previousLoader =
-      audioBookLoaderRef.current;
-
-    audioBookLoaderRef.current = null;
-    previousLoader?.dispose();
+    clearAudioPreloadCache();
+    preparedTrackIdRef.current = null;
 
     setCurrentTrack(null);
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
-    setTrackLoadStates({});
 
-    const tracks = (selectedBook?.tracks || []).filter(
-      (track) =>
-        track?.id &&
-        track?.src &&
-        track.src !== "#"
-    );
+    if (!audio) return undefined;
 
-    if (!tracks.length) {
-      return undefined;
+    audio.pause();
+
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // У элемента ещё может не быть доступного файла.
     }
 
-    const loader = createAudioBookBlobLoader({
-      tracks,
-      maxConcurrent: 3,
+    const tracks = (selectedBook?.tracks ?? []).filter(
+      (track) => track?.src && track.src !== "#"
+    );
 
-      onStatusChange: (
-        trackId,
-        nextTrackState
-      ) => {
-        setTrackLoadStates((previousStates) => {
-          const previousTrackState =
-            previousStates[trackId];
+    if (tracks.length === 0) {
+      audio.removeAttribute("src");
+      audio.load();
 
-          if (
-            previousTrackState?.status ===
-              nextTrackState.status &&
-            previousTrackState?.errorMessage ===
-              nextTrackState.errorMessage
-          ) {
-            return previousStates;
-          }
+      return () => {
+        clearAudioPreloadCache();
+      };
+    }
 
-          return {
-            ...previousStates,
-            [trackId]: nextTrackState,
-          };
-        });
-      },
-    });
+    const [firstTrack, ...otherTracks] = tracks;
 
-    audioBookLoaderRef.current = loader;
+    audio.preload = "auto";
+    audio.src = firstTrack.src;
+    audio.load();
+
+    preparedTrackIdRef.current = firstTrack.id;
+
+    audioPreloadTimerRef.current = window.setTimeout(() => {
+      otherTracks.forEach((track) => {
+        if (
+          !track.src ||
+          audioPreloadCacheRef.current.has(track.src)
+        ) {
+          return;
+        }
+
+        const preloader = document.createElement("audio");
+
+        preloader.preload = "auto";
+        preloader.src = track.src;
+        preloader.load();
+
+        audioPreloadCacheRef.current.set(
+          track.src,
+          preloader
+        );
+      });
+
+      audioPreloadTimerRef.current = null;
+    }, 250);
 
     return () => {
-      /*
-       * Этот cleanup срабатывает при открытии другой книги
-       * или при уходе со страницы аудио.
-       */
-      playRequestIdRef.current += 1;
+      clearAudioPreloadCache();
 
-      if (
-        audioBookLoaderRef.current === loader
-      ) {
-        audioBookLoaderRef.current = null;
-      }
-
-      if (audioRef.current === audio && audio) {
+      if (audioRef.current === audio) {
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
       }
 
-      loadedTrackIdRef.current = null;
-      loadedPlayableUrlRef.current = "";
-
-      loader.dispose();
+      preparedTrackIdRef.current = null;
     };
-  }, [selectedBook]);
+  }, [selectedBook, clearAudioPreloadCache]);
 
   const stopAudio = useCallback(() => {
-    /*
-     * Запрещаем ожидающему fetch-запросу
-     * внезапно включить звук после Stop/Back.
-     */
-    playRequestIdRef.current += 1;
-
     const audio = audioRef.current;
 
     if (!audio) return;
@@ -2282,140 +1716,66 @@ useEffect(() => {
     try {
       audio.currentTime = 0;
     } catch {
-      // Источник мог быть очищен.
+      // У плеера может ещё не быть загруженного файла.
     }
 
     setIsPlaying(false);
     setCurrentTime(0);
   }, []);
-
-  /*
-   * Play / Pause / переключение треков.
-   */
+  
   const toggleTrack = useCallback(
     async (track) => {
       const audio = audioRef.current;
 
       if (
         !audio ||
-        !track?.id ||
         !track?.src ||
         track.src === "#"
       ) {
         return;
       }
 
-      /*
-       * Повторное нажатие на играющий трек — Pause.
-       */
       if (
         currentTrack?.id === track.id &&
         !audio.paused
       ) {
-        playRequestIdRef.current += 1;
         audio.pause();
         return;
       }
-
-      const requestId =
-        ++playRequestIdRef.current;
-
-      const changingTrack =
-        currentTrack?.id !== track.id;
-
-      if (changingTrack) {
+      if (currentTrack?.id !== track.id) {
         audio.pause();
 
+        if (preparedTrackIdRef.current !== track.id) {
+          audio.preload = "auto";
+          audio.src = track.src;
+          audio.load();
+
+          preparedTrackIdRef.current = track.id;
+        }
+
         setCurrentTrack(track);
-        setCurrentTime(0);
-        setDuration(0);
-      }
 
-      const loader = audioBookLoaderRef.current;
-
-      let playableUrl = track.src;
-
-      try {
-        if (loader) {
-          /*
-           * Если Blob уже готов — получаем URL мгновенно.
-           *
-           * Если нет:
-           * - трек становится первым в очереди;
-           * - одна обычная фоновая загрузка может быть
-           *   временно отменена;
-           * - ждём полной загрузки этого MP3.
-           */
-          playableUrl = await loader.ensureTrack(
-            track,
-            {
-              priority: true,
-            }
-          );
-        }
-      } catch (error) {
-        /*
-         * Смена книги или уход со страницы:
-         * ничего воспроизводить больше не нужно.
-         */
-        if (error?.name === "AbortError") {
-          return;
-        }
-
-        console.warn(
-          "Blob audio loading failed. Falling back to the original URL:",
-          error
+        setCurrentTime(
+          Number.isFinite(audio.currentTime)
+            ? audio.currentTime
+            : 0
         );
 
         /*
-         * Запасной вариант: обычное потоковое
-         * воспроизведение исходного MP3.
+         * Если метаданные уже были загружены заранее,
+         * сразу показываем продолжительность.
          */
-        playableUrl = track.src;
-      }
-
-      /*
-       * Пока MP3 загружался, пользователь мог выбрать
-       * другой рассказ или открыть другую книгу.
-       */
-      if (
-        requestId !== playRequestIdRef.current ||
-        loader !== audioBookLoaderRef.current
-      ) {
-        return;
-      }
-
-      /*
-       * Не назначаем src повторно при Resume:
-       * иначе воспроизведение начнётся с начала.
-       */
-      if (
-        loadedTrackIdRef.current !== track.id ||
-        loadedPlayableUrlRef.current !== playableUrl
-      ) {
-        audio.pause();
-        audio.src = playableUrl;
-        audio.load();
-
-        loadedTrackIdRef.current = track.id;
-        loadedPlayableUrlRef.current =
-          playableUrl;
+        setDuration(
+          Number.isFinite(audio.duration)
+            ? audio.duration
+            : 0
+        );
       }
 
       try {
         await audio.play();
       } catch (error) {
-        /*
-         * AbortError возможен, если пользователь успел
-         * выбрать другой трек во время запуска.
-         */
-        if (error?.name !== "AbortError") {
-          console.warn(
-            "Audio play failed:",
-            error
-          );
-        }
-
+        console.warn("Audio play failed:", error);
         setIsPlaying(false);
       }
     },
@@ -2435,10 +1795,7 @@ useEffect(() => {
       audio.currentTime = safeSeconds;
       setCurrentTime(audio.currentTime);
     } catch (error) {
-      console.warn(
-        "Audio seek failed:",
-        error
-      );
+      console.warn("Audio seek failed:", error);
     }
   }, []);
 
@@ -2452,19 +1809,14 @@ useEffect(() => {
       destinationUrl: zip,
       productId: selectedBook.id,
       productTitle:
-        `${selectedBook.title} ${
-          selectedBook.author || ""
-        }`.trim(),
+        `${selectedBook.title} ${selectedBook.author || ""}`.trim(),
       marketplace: "download",
       siteLanguage: lang,
     });
 
     window.location.href = zip;
   }
-
-  /*
-   * Уход с основной вкладки Audiobooks.
-   */
+  
   useEffect(() => {
     if (tab !== "free-audio") {
       stopAudio();
@@ -2473,10 +1825,6 @@ useEffect(() => {
     }
   }, [tab, stopAudio]);
 
-  /*
-   * Возвращение со страницы конкретной книги
-   * к списку аудиокниг.
-   */
   useEffect(() => {
     if (!audioBookId) {
       stopAudio();
@@ -2862,9 +2210,9 @@ const TAB_FROM_PATH = (p) => {
       </a>
 
       <audio
-        ref={audioRef}
-        preload="auto"
-        playsInline
+      ref={audioRef}
+      preload="auto"
+      playsInline
       />
 
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/75 backdrop-blur border-b border-slate-200 dark:border-slate-800">
@@ -3252,21 +2600,9 @@ const TAB_FROM_PATH = (p) => {
                             onToggle={toggleTrack}
                             onSeek={seekTo}
                             t={t}
-                            currentTime={
-                              currentTrack?.id === tr.id
-                                ? currentTime
-                                : 0
-                            }
-                            duration={
-                              currentTrack?.id === tr.id
-                                ? duration
-                                : 0
-                            }
-                            loadStatus={
-                              trackLoadStates[tr.id]?.status ||
-                              "idle"
-                            }
-                          />  
+                            currentTime={currentTrack?.id === tr.id ? currentTime : 0}
+                            duration={currentTrack?.id === tr.id ? duration : 0}
+                          />
                         ))
                       ) : (
                         <EmptyState title={t("not_found")} subtitle={t("audio_empty")} />
