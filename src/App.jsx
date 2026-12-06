@@ -433,8 +433,8 @@ const PRODUCTS = [
     externalUrl: "",
     marketplace: "amazon",
     badges: ["RU-EN", "Paper Book", "Audio"],
-    description: "Coming soon",
-    disabled: true,
+    description: "Word-by-word translation, stress marks, grammar explanations, exercises, audio included",
+    disabled: false,
     keywords: [
       "лев",
       "толстой",
@@ -531,6 +531,26 @@ const AUDIO_BOOKS = [
       { id: "bears", title: "Три медведя (The Three Bears)", src: "/audio/4_The_Three_Bears.mp3" },
       { id: "shark", title: "Акула (The Shark)", src: "/audio/5_The_Shark.mp3" },
       { id: "jump", title: "Прыжок (The Jump)", src: "/audio/6_The_Jump.mp3" },
+    ],
+  },
+
+  {
+    id: "tolstoy-short-stories-2",
+    slug: "tolstoy-2",
+    title: "Russian Short Stories",
+    cover: "/Audio_External_Leo_2.webp",
+    author: "by Leo Tolstoy (Volume II)",
+    comingSoon: false,
+
+    zipSrc: "https://github.com/Henry-BGD/WebStore/releases/download/tolstoy-2/Russian_Short_Stories_by_Leo_Tolstoy_Vol.2.zip",
+
+    tracks: [
+      { id: "tolstoy-2-1", title: "Жилетка (The Waistcoat)", src: "/audio/tolstoy-2/1_The_Waistcoat.mp3" },
+      { id: "tolstoy-2-2", title: "Два торговца (The Two Merchants)", src: "/audio/tolstoy-2/2_The_Two_Merchants.mp3" },
+      { id: "tolstoy-2-3", title: "1000 золотых (A Thousand Gold Coins)", src: "/audio/tolstoy-2/3_A_Thousand_Gold_Coins.mp3" },
+      { id: "tolstoy-2-4", title: "Архиерей и разбойник (The Bishop and the Bandit)", src: "/audio/tolstoy-2/4_The_Bishop_and_the_Bandit.mp3" },
+      { id: "tolstoy-2-5", title: "Как я ездил верхом (How I Rode on Horseback)", src: "/audio/tolstoy-2/5_How_I_Rode_on_Horseback.mp3" },
+      { id: "tolstoy-2-6", title: "Два брата (The Two Brothers)", src: "/audio/tolstoy-2/6_The_Two_Brothers.mp3" },
     ],
   },
 
@@ -1046,6 +1066,7 @@ function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime
             <button
               type="button"
               onClick={() => onToggle(track)}
+              disabled={!track.src || track.src === "#"}
               className={[
                 "h-12 w-12 inline-flex items-center justify-center flex-none",
                 "rounded-2xl border transition",
@@ -1054,6 +1075,7 @@ function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime
                 "focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
                 "dark:focus-visible:ring-blue-500/40 dark:focus-visible:ring-offset-slate-950",
                 "[-webkit-tap-highlight-color:transparent]",
+                "disabled:opacity-50 disabled:cursor-not-allowed",
               ].join(" ")}
               aria-label={activeAndPlaying ? t("pause") : t("listen")}
               title={activeAndPlaying ? t("pause") : t("listen")}
@@ -2570,8 +2592,8 @@ const TAB_FROM_PATH = (p) => {
                         className="relative z-10 w-1/2 md:w-auto flex gap-2 justify-center whitespace-nowrap"
                         type="button"
                         data-no-swipe="true"
-                        disabled={!selectedBook.tracks?.length}
-                        title={!selectedBook.tracks?.length ? t("audio_empty") : t("download_all")}
+                        disabled={!selectedBook.tracks?.length || !selectedBook.zipSrc}
+                        title={!selectedBook.tracks?.length || !selectedBook.zipSrc ? t("coming_soon") : t("download_all")}
                       >
                         <Download className="w-4 h-4" />
                         {t("download_all")}
