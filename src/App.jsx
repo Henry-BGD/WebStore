@@ -1029,7 +1029,8 @@ function formatTime(sec) {
 
 // ✅ (1) compact TrackRow + bigger title text WITHOUT changing block size
 // ✅ compactness restored (smaller paddings/buttons/icons) BUT your title size stays!
-function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime, duration }) {
+function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime, duration, isMobile }) {
+  const titleParts = track.title.match(/^(.*?)\s*(\([^()]*\))$/);
   const activeAndPlaying = isActive && isPlaying;
   const showScrubber = isActive;
 
@@ -1050,9 +1051,23 @@ function TrackRow({ track, isActive, isPlaying, onToggle, onSeek, t, currentTime
         <div className="flex items-center justify-between gap-3">
           {/* LEFT: text, строго по центру по вертикали */}
           <div className="min-w-0 flex-1">
-            <p className="font-semibold truncate text-[15px] sm:text-[15.5px] leading-none text-slate-900 dark:text-slate-100">
-              {track.title}
-            </p>
+            {isMobile ? (
+              <div className="min-w-0 text-slate-900 dark:text-slate-100">
+                <p className="font-semibold truncate text-[14px] leading-[15px]">
+                  {titleParts ? titleParts[1] : track.title}
+                </p>
+            
+                {titleParts && (
+                  <p className="font-normal truncate text-[12px] leading-[14px]">
+                    {titleParts[2]}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="font-semibold truncate text-[15px] sm:text-[15.5px] leading-none text-slate-900 dark:text-slate-100">
+                {track.title}
+              </p>
+            )}
 
             {showScrubber && (
               <p className="mt-1 text-[10.5px] leading-none text-slate-500 dark:text-slate-400 tabular-nums">
@@ -2617,6 +2632,7 @@ const TAB_FROM_PATH = (p) => {
                           <TrackRow
                             key={tr.id}
                             track={tr}
+                            isMobile={isMobile}
                             isActive={currentTrack?.id === tr.id}
                             isPlaying={isPlaying}
                             onToggle={toggleTrack}
